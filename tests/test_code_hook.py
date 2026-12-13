@@ -58,7 +58,8 @@ def test_writes_three_hooks_that_index_in_the_background(capsys, repo):
     for name in HOOKS:
         path = repo / ".git/hooks" / name
         assert path.read_text() == "#!/bin/sh\n" + BLOCK
-        assert path.stat().st_mode & stat.S_IXUSR
+        if sys.platform != "win32":
+            assert path.stat().st_mode & stat.S_IXUSR
     assert hook(capsys)[1] == [f"{name}: unchanged .git/hooks/{name}" for name in HOOKS]
 
 

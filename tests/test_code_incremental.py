@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+import re
 from pathlib import Path
 
 import pytest
@@ -136,7 +137,7 @@ def test_mcp_index_code_reads_only_inside_the_working_directory(tmp_path, monkey
         assert summary["changed"] == [{"path": "a.py", "status": "added", "entities": 2, "relations": 1}]
         assert run(srv.index_code())["counts"]["removed"] == 1
         for outside in ("..", str(tmp_path), "src/../.."):
-            with pytest.raises(ValidationError, match=f"; {outside!r} is outside it$"):
+            with pytest.raises(ValidationError, match=re.escape(f"; {outside!r} is outside it") + "$"):
                 run(srv.index_code(paths=[outside]))
         for base in (os.path.expanduser("~"), os.sep):
             monkeypatch.chdir(base)

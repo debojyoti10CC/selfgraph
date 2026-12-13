@@ -1,6 +1,7 @@
 import os
 import socket
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -12,6 +13,8 @@ from selfgraph import ValidationError
 from selfgraph.code import _remote
 from selfgraph.code._remote import prepared_roots
 from selfgraph.runtime import code_roots
+
+needs_symlinks = pytest.mark.skipif(sys.platform == "win32", reason="symlinks need extra rights on Windows")
 
 
 def git(root, *args):
@@ -164,6 +167,7 @@ def test_mcp_rejects_local_source_whose_git_points_outside(tmp_path, monkeypatch
 
 
 @pytest.mark.usefixtures("no_git")
+@needs_symlinks
 def test_mcp_rejects_local_source_whose_commondir_points_outside(tmp_path, monkeypatch):
     work = tmp_path / "work"
     outside = tmp_path / "outside"
@@ -215,6 +219,7 @@ def test_remote_git_ignores_external_config_and_template_hooks(repository, tmp_p
         del os.environ["GIT_CONFIG_GLOBAL"], os.environ["GIT_CONFIG_NOSYSTEM"]
 
 
+@needs_symlinks
 def test_mcp_rejects_outside_file_sources_before_any_fetch(repository, monkeypatch):
     from helpers import mcp_session
 

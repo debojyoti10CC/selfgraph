@@ -1,4 +1,5 @@
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -62,6 +63,7 @@ def test_limits_raise_and_reject_bad_values(tmp_path):
     assert check_limits(CodeLimits(entries=9)) == CodeLimits(entries=9)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="symlinks need extra rights on Windows")
 def test_roots_are_checked_and_prefixed(tmp_path):
     one, two, twin = tmp_path / "one", tmp_path / "x" / "two", tmp_path / "y" / "one"
     for path in (one / "a.py", two / "b.py", twin / "c.py"):
