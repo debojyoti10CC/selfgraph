@@ -46,12 +46,13 @@ _FLAGS = re.ASCII | re.IGNORECASE
 
 class Redactor:
     def __init__(self, extra: Sequence[str] = ()) -> None:
-        """Compile the shared patterns, then each extra pattern, into one left-to-right scan.
+        """Compile the shared patterns into one left-to-right scan and each extra pattern on its own.
 
         @param extra (Sequence[str]): extra regular expressions whose matches are masked as secrets.
         """
         parts = [f"({before})({secret})" for before, secret, _ in PATTERNS]
-        self._pattern = re.compile("|".join([*parts, *(f"(?:{p})" for p in extra)]), _FLAGS)
+        self._pattern = re.compile("|".join(parts), _FLAGS)
+        self._extra = [re.compile(f"(?:{p})", _FLAGS) for p in extra]
 
     def mask(self, text: str) -> tuple[str, int, int]:
         """Mask every private block and secret in a text.
@@ -68,10 +69,17 @@ class Redactor:
                 if match.group(2 * index + 2) is not None:
                     counts[index == 0] += 1
                     return match.group(2 * index + 1) + mask
+            return match.group(0)
+
+        def hide(match: re.Match[str]) -> str:
+            if not match.group(0):
+                return ""
             counts[0] += 1
             return "[redacted]"
 
         masked = self._pattern.sub(replace, text)
+        for pattern in self._extra:
+            masked = pattern.sub(hide, masked)
         return masked, counts[0], counts[1]
 
     def mask_evidence(self, evidence: list[_Quoted]) -> tuple[list[_Quoted], int, int]:

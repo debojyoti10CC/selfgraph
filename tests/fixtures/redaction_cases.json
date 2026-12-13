@@ -49,6 +49,7 @@
     {"name": "passwd and pwd names", "text": "passwd=fakepass1 pwd: fake12345 db_pwd='fake'", "redacted": "passwd=[redacted] pwd: [redacted] db_pwd=[redacted]", "secrets": 3, "private": 0},
     {"name": "code is kept", "text": "max_tokens=1024\nsorted(xs, key=lambda x: x[1])\nprimary_key=True\nnum_tokens = len(ids)\ntokenizer = AutoTokenizer.from_pretrained(\"bert\")\nThe secret = we ship Friday\ntoken = make_token2(x)", "redacted": "max_tokens=1024\nsorted(xs, key=lambda x: x[1])\nprimary_key=True\nnum_tokens = len(ids)\ntokenizer = AutoTokenizer.from_pretrained(\"bert\")\nThe secret = we ship Friday\ntoken = make_token2(x)", "secrets": 0, "private": 0},
     {"name": "all-letter unquoted value is kept", "text": "PASSWORD=hunter and api_key=abc12", "redacted": "PASSWORD=hunter and api_key=abc12", "secrets": 0, "private": 0},
-    {"name": "private block inside a uri password", "text": "https://u:<private>x</private>a@b", "redacted": "https://u:[private]a@b", "secrets": 0, "private": 1}
+    {"name": "private block inside a uri password", "text": "https://u:<private>x</private>a@b", "redacted": "https://u:[private]a@b", "secrets": 0, "private": 1},
+    {"name": "backreference in an extra pattern masks its own matches", "text": "code abc-abc and abc-xyz here", "redacted": "code [redacted] and abc-xyz here", "secrets": 1, "private": 0, "extra": ["(\\w+)-\\1"]}
   ]
 }

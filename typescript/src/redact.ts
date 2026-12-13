@@ -37,15 +37,17 @@ export const PATTERNS: ReadonlyArray<readonly [string, string, string]> = [
 
 export class Redactor {
   private readonly pattern: RegExp;
+  private readonly extra: RegExp[];
 
   /**
-   * Compile the shared patterns, then each extra pattern, into one left-to-right scan.
+   * Compile the shared patterns into one left-to-right scan and each extra pattern on its own.
    *
    * @param extra (readonly string[]): extra regular expressions whose matches are masked as secrets.
    */
   constructor(extra: readonly string[] = []) {
     const parts = PATTERNS.map(([before, secret]) => `(${before})(${secret})`);
-    this.pattern = new RegExp([...parts, ...extra.map((p) => `(?:${p})`)].join("|"), "gi");
+    this.pattern = new RegExp(parts.join("|"), "gi");
+    this.extra = extra.map((p) => new RegExp(`(?:${p})`, "gi"));
   }
 
   /**
@@ -56,7 +58,7 @@ export class Redactor {
    */
   mask(text: string): [string, number, number] {
     const counts = [0, 0];
-    const masked = text.replace(this.pattern, (...args: unknown[]) => {
+    let masked = text.replace(this.pattern, (...args: unknown[]) => {
       if (!args[0]) return "";
       for (const [index, [, , mask]] of PATTERNS.entries()) {
         if (args[2 * index + 2] !== undefined) {
@@ -64,9 +66,15 @@ export class Redactor {
           return `${args[2 * index + 1]}${mask}`;
         }
       }
-      counts[0]! += 1;
-      return "[redacted]";
+      return args[0] as string;
     });
+    for (const pattern of this.extra) {
+      masked = masked.replace(pattern, (match: string) => {
+        if (!match) return "";
+        counts[0]! += 1;
+        return "[redacted]";
+      });
+    }
     return [masked, counts[0]!, counts[1]!];
   }
 

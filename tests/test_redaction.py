@@ -186,6 +186,12 @@ def test_mcp_tools_mask_with_the_server_setting(tmp_path, monkeypatch):
         assert leaks(stored(run(server._graph_handle())))
 
 
+def test_a_custom_pattern_with_a_backreference_masks_its_own_matches():
+    masked = redactor([r"(\w+)-\1"]).mask("code abc-abc and abc-xyz here")
+    assert masked == ("code [redacted] and abc-xyz here", 1, 0)
+    assert redactor([r"(\w+)-\1"]).mask("code [redacted] here") == ("code [redacted] here", 0, 0)
+
+
 def test_a_custom_llm_sees_masked_text_only():
     llm = FakeLLM()
     g = fresh_graph("redact-llm", llm=llm)
