@@ -53,13 +53,18 @@
 (import_from_statement module_name: (_) @import.module (wildcard_import) @import.star)
 
 ((decorated_definition
-  (decorator (call function: (attribute attribute: (identifier) @route.verb) arguments: (argument_list . (string) @route.path)))
+  (decorator (call function: (attribute object: (_) @route.object attribute: (identifier) @route.verb) arguments: (argument_list . (string) @route.path)))
   definition: (function_definition) @route.handler)
   (#any-of? @route.verb "get" "post" "put" "patch" "delete" "route"))
-((decorator (call function: (attribute attribute: (identifier) @route.verb)
+((decorator (call function: (attribute object: (_) @route.object attribute: (identifier) @route.verb)
   arguments: (argument_list (keyword_argument name: (identifier) @_methods value: (_) @route.methods))))
   (#eq? @route.verb "route")
   (#eq? @_methods "methods"))
+((assignment left: (identifier) @route.router
+  right: (call function: [(identifier) @_router_factory (attribute attribute: (identifier) @_router_factory)]
+    arguments: (argument_list (keyword_argument name: (identifier) @_router_key value: (_) @route.router_prefix))))
+  (#any-of? @_router_factory "APIRouter" "Blueprint")
+  (#any-of? @_router_key "prefix" "url_prefix"))
 ((call function: (attribute object: (identifier) @_client attribute: (identifier) @request.verb)
   arguments: (argument_list . (string) @request.url))
   (#any-of? @_client "requests" "httpx")

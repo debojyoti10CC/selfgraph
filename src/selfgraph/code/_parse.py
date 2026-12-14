@@ -652,6 +652,7 @@ def _routes(
     text: _Text,
     decls: dict[tuple[int, int], int],
     receivers: set[str],
+    prefixes: dict[str, str | None],
 ) -> list[Route]:
     """Turn the route captures of a file into routes, one per method, skipping any whose path or methods are not
     literal or whose receiver is not a known app or router.
@@ -662,6 +663,7 @@ def _routes(
     @param text (_Text): the file text.
     @param decls (dict[tuple[int, int], int]): the declarations, by span.
     @param receivers (set[str]): the names the file binds to an app or router.
+    @param prefixes (dict[str, str | None]): the literal prefix of each router, or None when it is not literal.
     @return (list[Route]): the routes, in document order.
     """
     out: list[Route] = []
@@ -684,6 +686,12 @@ def _routes(
             if prefix is None or path is None:
                 continue
             path = prefix.rstrip("/") + "/" + path.lstrip("/") if path else prefix
+        router = caps.get("route.object")
+        if router is not None and text.node(router) in prefixes:
+            base = prefixes[text.node(router)]
+            if base is None or path is None:
+                continue
+            path = base.rstrip("/") + "/" + path.lstrip("/") if path else base
         if path is None or methods is None:
             continue
         if language in _HTTP["slash"] and not path.startswith("/"):
@@ -850,6 +858,7 @@ def _resolution(language: str, t: dict[str, Any], root: Any, text: _Text, model:
     owners: dict[int, dict[str, Any]] = {}
     requests: dict[int, dict[str, Any]] = {}
     apps: list[tuple[str, str]] = []
+    prefixes: dict[str, str | None] = {}
     for _, caps in tree_sitter.QueryCursor(query).matches(root):
 
         def one(name: str, caps: dict[str, list[Any]] = caps) -> Any:
@@ -868,6 +877,13 @@ def _resolution(language: str, t: dict[str, Any], root: Any, text: _Text, model:
         app = one("route.app")
         if app is not None:
             apps.append((text.node(app), text.node(one("route.factory"))))
+            continue
+        router = one("route.router")
+        if router is not None:
+            name = text.node(router)
+            value = one("route.router_prefix")
+            literal = _literal(text.node(value)) if value is not None else None
+            prefixes[name] = literal if prefixes.get(name, literal) == literal else None
             continue
         anchor = one("route.owner") or one("route.verb")
         if anchor is not None:
@@ -993,7 +1009,7 @@ def _resolution(language: str, t: dict[str, Any], root: Any, text: _Text, model:
         if b.kind == "import" and b.value.partition("#")[0] == "express"
     }
     receivers = {name for name, factory in apps if factory in express}
-    model.routes = _routes(language, routes, [owners[k] for k in sorted(owners)], text, decls, receivers)
+    model.routes = _routes(language, routes, [owners[k] for k in sorted(owners)], text, decls, receivers, prefixes)
     model.requests = _requests(requests, text)
     model.bindings = sorted([*model.bindings, *out], key=lambda b: (b.span.start, b.span.end, b.kind, b.name, b.value))
 

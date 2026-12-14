@@ -113,3 +113,26 @@ def test_express_routes_register_on_any_receiver_the_file_binds_to_an_app_or_rou
         ("PATCH", "/d"),
         ("PUT", "/e"),
     ]
+
+
+def test_literal_router_prefixes_join_the_paths_of_their_routes_and_others_give_no_endpoint():
+    text = (
+        "from fastapi import APIRouter, FastAPI\n"
+        "from flask import Blueprint\n"
+        'users = APIRouter(prefix="/users")\n'
+        "orders = APIRouter(prefix=ORDERS)\n"
+        'admin = Blueprint("admin", __name__, url_prefix="/admin")\n'
+        "app = FastAPI()\n"
+        '@users.get("/{id}")\ndef get_user(id): ...\n'
+        '@users.get("")\ndef list_users(): ...\n'
+        '@orders.get("/x")\ndef order(): ...\n'
+        '@admin.route("/stats")\ndef stats(): ...\n'
+        '@app.get("/health")\ndef health(): ...\n'
+    )
+    model = parse_file(SourceFile(0, "api.py", "api.py", "python", text))
+    assert [(r.method, r.path) for r in model.routes] == [
+        ("GET", "/users/{id}"),
+        ("GET", "/users"),
+        ("GET", "/admin/stats"),
+        ("GET", "/health"),
+    ]
