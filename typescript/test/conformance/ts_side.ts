@@ -4130,6 +4130,30 @@ async function choiceErrors(graph: SelfGraph): Promise<Record<string, object | s
         evidence: [{ source_id: "s", confidence: 2 }],
       }),
     ),
+    facts_strength_not_finite: await errorOf(() =>
+      graph.insert.facts({
+        preferences: [
+          {
+            subject_entity: "person:jane-doe",
+            key: "database",
+            value_entity: "database:hydradb",
+            strength: Number.NaN,
+          },
+        ],
+      }),
+    ),
+    facts_confidence_not_finite: await errorOf(() =>
+      graph.insert.facts({
+        relations: [
+          {
+            from_entity: "person:jane-doe",
+            type: "KNOWS",
+            to_entity: "company:acme",
+            evidence: [{ source_id: "s", confidence: Number.POSITIVE_INFINITY }],
+          },
+        ],
+      }),
+    ),
     diff_since_text: await errorOf(() => graph.diff("soon")),
     schema_max_count_zero: await errorOf(() =>
       graph.insert.facts({}, { schema: { relations: [{ type: "R", from: { max_count: 0 } }] } }),

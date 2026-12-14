@@ -73,6 +73,11 @@ export type DateTimeInput = z.input<typeof DateTimeInput>;
 const nullable = <T extends z.ZodType>(schema: T) => schema.nullish().transform((v) => v ?? null);
 export const optString = nullable(z.string());
 const optNumber = nullable(z.number());
+const anyNumber = z.unknown().transform((value, ctx) => {
+  if (typeof value === "number") return value;
+  ctx.addIssue({ code: "invalid_type", expected: "number", input: value });
+  return z.NEVER;
+});
 export const optInt = nullable(z.number().int());
 const optDate = nullable(DateTimeInput);
 const props = <V extends z.ZodType<JsonValue>>(label: string, values?: V) =>
@@ -754,7 +759,7 @@ export const EvidenceInput = z.strictObject({
   }),
   start_offset: nullable(z.number().int()),
   end_offset: nullable(z.number().int()),
-  confidence: nullable(z.number()).transform((value) => {
+  confidence: nullable(anyNumber).transform((value) => {
     if (value !== null) requireUnit("evidence confidence", value, true);
     return value;
   }),
@@ -811,7 +816,7 @@ export const PreferenceInput = z.strictObject({
   key: noControl("preference key"),
   value_entity: entityRef,
   about_entity: nullable(entityRef),
-  strength: optNumber,
+  strength: nullable(anyNumber),
   properties: props("preference property"),
   event_time: optDate,
 });

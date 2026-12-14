@@ -3448,6 +3448,34 @@ async def choice_errors(graph):
                 "person:jane-doe", "KNOWS", "company:acme", evidence=[{"source_id": "s", "confidence": 2.0}]
             )
         ),
+        "facts_strength_not_finite": await error_of(
+            graph.insert.facts(
+                {
+                    "preferences": [
+                        {
+                            "subject_entity": "person:jane-doe",
+                            "key": "database",
+                            "value_entity": "database:hydradb",
+                            "strength": float("nan"),
+                        }
+                    ]
+                }
+            )
+        ),
+        "facts_confidence_not_finite": await error_of(
+            graph.insert.facts(
+                {
+                    "relations": [
+                        {
+                            "from_entity": "person:jane-doe",
+                            "type": "KNOWS",
+                            "to_entity": "company:acme",
+                            "evidence": [{"source_id": "s", "confidence": float("inf")}],
+                        }
+                    ]
+                }
+            )
+        ),
         "diff_since_text": await error_of(graph.diff("soon")),
         "schema_max_count_zero": await error_of(
             graph.insert.facts({}, schema={"relations": [{"type": "R", "from": {"max_count": 0}}]})

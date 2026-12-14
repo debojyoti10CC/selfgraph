@@ -43,6 +43,12 @@ const charCases = [
   ["\ude00\ud83d", true, true, true],
 ] as const;
 
+const nonFiniteCases = [
+  [Number.NaN, "nan"],
+  [Number.POSITIVE_INFINITY, "inf"],
+  [Number.NEGATIVE_INFINITY, "-inf"],
+] as const;
+
 describe("validation parity", () => {
   it.each(charCases)("keeps the character check verdicts for %j", (text, control, surrogate, unstorable) => {
     expect([hasControl(text), hasSurrogate(text), isUnstorable(text)]).toEqual([control, surrogate, unstorable]);
@@ -109,6 +115,34 @@ describe("validation parity", () => {
           message: `evidence confidence must be between 0 and 1, got ${rendered}`,
         });
       }
+    } finally {
+      await graph.close();
+    }
+  });
+
+  it.each(nonFiniteCases)("rejects a non-finite strength or confidence as Python does: %s", async (value, shown) => {
+    const graph = new SelfGraph(new KuzuStore(":memory:", { buffer_pool_size: 128 << 20 }));
+    try {
+      await graph.initialize();
+      const a = await graph.entities.create("a", "T");
+      const b = await graph.entities.create("b", "T");
+      await expect(
+        graph.insert.facts({
+          preferences: [{ subject_entity: a.id, key: "k", value_entity: b.id, strength: value }],
+        }),
+      ).rejects.toMatchObject({
+        code: "invalid_argument",
+        hint: HINTS.invalid_argument,
+        message: `preference strength must be between 0 and 1, got ${shown}`,
+      });
+      const evidence = [{ source_id: "s", confidence: value }];
+      await expect(
+        graph.insert.facts({ relations: [{ from_entity: a.id, type: "R", to_entity: b.id, evidence }] }),
+      ).rejects.toMatchObject({
+        code: "invalid_argument",
+        hint: HINTS.invalid_argument,
+        message: "evidence confidence must be a finite number",
+      });
     } finally {
       await graph.close();
     }
