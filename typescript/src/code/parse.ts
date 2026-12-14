@@ -962,6 +962,22 @@ function mountedPrefix(
 }
 
 /**
+ * Read the paths a route or class mapping gives: one string literal, or each literal of a Java array once.
+ *
+ * @param text (Text): the file text.
+ * @param node (Node): the captured path or prefix.
+ * @return ((string | null)[]): the paths, "" for an empty array, or [null] when one of them is not a plain literal.
+ */
+function strings(text: Text, node: Node): (string | null)[] {
+  if (node.type !== "element_value_array_initializer") return [literal(text.node(node))];
+  const items = namedChildren(node)
+    .filter((c) => c.type !== "line_comment" && c.type !== "block_comment")
+    .map((c) => literal(text.node(c)));
+  if (items.includes(null)) return [null];
+  return items.length ? [...new Set(items)] : [""];
+}
+
+/**
  * Turn the route captures of a file into routes, one per method, skipping any whose path or methods are not literal
  * or whose receiver is not a known app or router.
  *
@@ -989,35 +1005,52 @@ function routesOf(
     const receiver = caps.get("route.receiver");
     if (handler === undefined) continue;
     if (!caps.has("route.named") && receiver !== undefined && !receivers.has(text.node(receiver))) continue;
-    let path: string | null = caps.has("route.path") ? literal(text.node(caps.get("route.path")!)) : "";
+    const paths = caps.has("route.path") ? strings(text, caps.get("route.path")!) : [""];
     const verb = HTTP.verbs[text.node(caps.get("route.verb")!)]!;
-    let listed = caps.has("route.methods") ? methods(text.node(caps.get("route.methods")!)) : [verb];
-    const explicit = VERB_PATH.exec(path ?? "");
-    if (explicit && HTTP.methods.includes(explicit[1]!) && verb === "ANY")
-      [listed, path] = [[explicit[1]!], explicit[2]!];
+    const listed = caps.has("route.methods") ? methods(text.node(caps.get("route.methods")!)) : [verb];
     const held = owners.filter(
       (o) =>
         o.get("route.owner")!.startIndex <= handler.startIndex && handler.startIndex < o.get("route.owner")!.endIndex,
     );
     const router = caps.get("route.router");
-    let prefix = router !== undefined ? mounted(router) : "";
+    let prefixes: (string | null)[] = [router !== undefined ? mounted(router) : ""];
     if (held.length) {
       const owner = held[held.length - 1]!;
-      prefix = owner.has("route.prefix") ? literal(text.node(owner.get("route.prefix")!)) : null;
+      prefixes = owner.has("route.prefix") ? strings(text, owner.get("route.prefix")!) : [null];
     }
-    if (held.length || prefix !== "") {
-      if (prefix === null || path === null) continue;
-      path = path ? `${prefix.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}` : prefix;
-    }
-    if (path === null || listed === null) continue;
-    if (HTTP.slash.includes(language) && !path.startsWith("/")) path = `/${path}`;
-    if (!path.startsWith("/")) continue;
     const span = text.span(handler);
     const target = text.node(handler);
     const handled = decls.has(`${span.start}:${span.end}`) || !PATH.test(target) ? "" : target;
     const [line, quote] = lineOf(text, caps.get("route.verb")!);
-    for (const method of listed) {
-      out.push({ method, path: template(path), handler: handled, at: span.start, span: line, excerpt: quote, id: "" });
+    const seen = new Set<string>();
+    for (const prefix of prefixes) {
+      for (let path of paths) {
+        let methodsHere = listed;
+        const explicit = VERB_PATH.exec(path ?? "");
+        if (explicit && HTTP.methods.includes(explicit[1]!) && verb === "ANY")
+          [methodsHere, path] = [[explicit[1]!], explicit[2]!];
+        if (held.length || prefix !== "") {
+          if (prefix === null || path === null) continue;
+          path = path ? `${prefix.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}` : prefix;
+        }
+        if (path === null || methodsHere === null) continue;
+        if (HTTP.slash.includes(language) && !path.startsWith("/")) path = `/${path}`;
+        if (!path.startsWith("/")) continue;
+        for (const method of methodsHere) {
+          const key = `${method} ${template(path)}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          out.push({
+            method,
+            path: template(path),
+            handler: handled,
+            at: span.start,
+            span: line,
+            excerpt: quote,
+            id: "",
+          });
+        }
+      }
     }
   }
   return out;

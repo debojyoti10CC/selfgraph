@@ -236,3 +236,26 @@ def test_express_routes_register_on_any_receiver_the_file_binds_to_an_app_or_rou
         ("PATCH", "/d"),
         ("PUT", "/e"),
     ]
+
+
+def test_spring_mappings_that_list_paths_give_a_route_for_each_class_and_method_path():
+    text = (
+        '@RestController\n@RequestMapping({"/v1/items", "/v2/items"})\nclass Items {\n'
+        '  @GetMapping({"/", "/home", "/"})\n  String home() { return ""; }\n'
+        '  @PostMapping(value = {"/a", /* b */ "/b"})\n  String post() { return ""; }\n'
+        '  @PutMapping(path = {"/c", Paths.D})\n  String put() { return ""; }\n'
+        '  @DeleteMapping({})\n  String delete() { return ""; }\n}\n'
+    )
+    model = parse_file(SourceFile(0, "Items.java", "Items.java", "java", text))
+    assert [(r.method, r.path) for r in model.routes] == [
+        ("GET", "/v1/items/"),
+        ("GET", "/v1/items/home"),
+        ("GET", "/v2/items/"),
+        ("GET", "/v2/items/home"),
+        ("POST", "/v1/items/a"),
+        ("POST", "/v1/items/b"),
+        ("POST", "/v2/items/a"),
+        ("POST", "/v2/items/b"),
+        ("DELETE", "/v1/items"),
+        ("DELETE", "/v2/items"),
+    ]

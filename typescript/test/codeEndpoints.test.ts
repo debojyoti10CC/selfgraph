@@ -144,6 +144,28 @@ describe.skipIf(!["python", "typescript", "java", "go"].every((l) => available(l
     ]);
   });
 
+  it("gives a route for each class and method path a Spring mapping lists", async () => {
+    const text =
+      '@RestController\n@RequestMapping({"/v1/items", "/v2/items"})\nclass Items {\n' +
+      '  @GetMapping({"/", "/home", "/"})\n  String home() { return ""; }\n' +
+      '  @PostMapping(value = {"/a", /* b */ "/b"})\n  String post() { return ""; }\n' +
+      '  @PutMapping(path = {"/c", Paths.D})\n  String put() { return ""; }\n' +
+      '  @DeleteMapping({})\n  String delete() { return ""; }\n}\n';
+    const model = await parseFile({ root: 0, path: "Items.java", source_id: "Items.java", language: "java", text });
+    expect(model.routes.map((r) => [r.method, r.path])).toEqual([
+      ["GET", "/v1/items/"],
+      ["GET", "/v1/items/home"],
+      ["GET", "/v2/items/"],
+      ["GET", "/v2/items/home"],
+      ["POST", "/v1/items/a"],
+      ["POST", "/v1/items/b"],
+      ["POST", "/v2/items/a"],
+      ["POST", "/v2/items/b"],
+      ["DELETE", "/v1/items"],
+      ["DELETE", "/v2/items"],
+    ]);
+  });
+
   it("registers Express routes on any receiver the file binds to an app or router", async () => {
     const text =
       'import express, { Router } from "express";\n' +
