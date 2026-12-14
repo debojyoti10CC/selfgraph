@@ -879,3 +879,29 @@ describe.skipIf(!available("python") || !available("typescript"))("code call res
     expect(sites.map((r) => r.to_entity).sort()).toEqual(["callsite:m.py:helper", "callsite:m.py:service.save"]);
   });
 });
+
+describe.skipIf(!available("typescript"))("re-exported default resolution", () => {
+  const open = freshGraphs(KUZU_SPEC, "code_reexported_default");
+
+  it("resolves calls through a re-exported default and an aliased default to the declaration they name", async () => {
+    const dir = tempDir("sg-code-reexported-default-");
+    const files: Record<string, string> = {
+      "Button.ts": "export default function Button() {}\n",
+      "index.ts": 'export { default } from "./Button";\n',
+      "barrel.ts": "import Button from './index';\nexport function viaBarrel() { Button(); }\n",
+      "direct.ts": "import Button from './Button';\nexport function direct() { Button(); }\n",
+      "local.ts": "function make() {}\nexport { make as default };\n",
+      "uses.ts": "import make from './local';\nexport function viaLocal() { make(); }\n",
+    };
+    for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
+    const g = open();
+    await g.code.index(dir);
+    expect((await resolved(g)).filter((line) => line.startsWith("CALLS ")).sort()).toEqual(
+      [
+        "CALLS function:barrel.ts:viabarrel function:button.ts:button import",
+        "CALLS function:direct.ts:direct function:button.ts:button import",
+        "CALLS function:uses.ts:vialocal function:local.ts:make import",
+      ].sort(),
+    );
+  });
+});

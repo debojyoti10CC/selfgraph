@@ -811,3 +811,23 @@ def test_scala_and_csharp_calls_resolve_through_packages_namespaces_usings_and_t
         f"CALLS method:scala/src/test/scala/shop/xmltest.scala:xmltest.run method:{scala}/text.scala:text.empty scope",
         f"CALLS method:scala/src/test/scala/shop/xmltest.scala:xmltest.run method:{scala}/text.scala:text.size member",
     }
+
+
+def test_a_re_exported_default_and_an_aliased_default_resolve_to_the_declaration_they_name(tmp_path):
+    files = {
+        "Button.ts": "export default function Button() {}\n",
+        "index.ts": 'export { default } from "./Button";\n',
+        "barrel.ts": "import Button from './index';\nexport function viaBarrel() { Button(); }\n",
+        "direct.ts": "import Button from './Button';\nexport function direct() { Button(); }\n",
+        "local.ts": "function make() {}\nexport { make as default };\n",
+        "uses.ts": "import make from './local';\nexport function viaLocal() { make(); }\n",
+    }
+    for name, text in files.items():
+        (tmp_path / name).write_text(text, "utf-8")
+    g = fresh_graph("code-reexported-default")
+    run(g.code.index(str(tmp_path)))
+    assert {line for line in resolved(g) if line.startswith("CALLS ")} == {
+        "CALLS function:barrel.ts:viabarrel function:button.ts:button import",
+        "CALLS function:direct.ts:direct function:button.ts:button import",
+        "CALLS function:uses.ts:vialocal function:local.ts:make import",
+    }

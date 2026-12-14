@@ -1405,7 +1405,7 @@ class Resolver {
       let hit: Value | null;
       if (name === "default") {
         const exported = m.model.bindings.filter((b) => b.kind === "default").map((b) => b.name);
-        hit = exported.length ? this.top(m, exported[0]!, types) : null;
+        hit = exported.length ? this.top(m, exported[0]!, types) : this.top(m, name, types);
       } else {
         hit = this.top(m, name, types);
       }

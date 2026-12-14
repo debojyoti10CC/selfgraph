@@ -1131,7 +1131,7 @@ class _Resolver:
         for m in files:
             if name == "default":
                 exported = [b.name for b in m.model.bindings if b.kind == "default"]
-                hit = self._top(m, exported[0], types) if exported else None
+                hit = self._top(m, exported[0], types) if exported else self._top(m, name, types)
             else:
                 hit = self._top(m, name, types)
             if hit is not None and hit not in found:
