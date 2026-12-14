@@ -144,6 +144,27 @@ describe.skipIf(!["python", "typescript", "java", "go"].every((l) => available(l
     ]);
   });
 
+  it("keeps the class path and the routes inside when a Spring mapping sets no path", async () => {
+    const text =
+      '@RestController\n@RequestMapping(produces = "application/json")\nclass Items {\n' +
+      '  @GetMapping("/items/{id}")\n  String get(String id) { return ""; }\n}\n\n' +
+      '@RestController\n@RequestMapping("/api")\nclass Api {\n' +
+      '  @GetMapping(produces = "application/json")\n  String list() { return ""; }\n' +
+      '  @PostMapping(/* none */)\n  String create() { return ""; }\n' +
+      '  @RequestMapping(method = RequestMethod.PUT)\n  String put() { return ""; }\n' +
+      '  @PatchMapping(value = Paths.ONE)\n  String patch() { return ""; }\n' +
+      '  @DeleteMapping(Paths.ONE)\n  String delete() { return ""; }\n}\n\n' +
+      '@RestController\n@RequestMapping(path = Paths.ROOT, produces = "application/json")\nclass Hidden {\n' +
+      '  @GetMapping("/hidden")\n  String get() { return ""; }\n}\n';
+    const model = await parseFile({ root: 0, path: "Api.java", source_id: "Api.java", language: "java", text });
+    expect(model.routes.map((r) => [r.method, r.path])).toEqual([
+      ["GET", "/items/{id}"],
+      ["GET", "/api"],
+      ["POST", "/api"],
+      ["PUT", "/api"],
+    ]);
+  });
+
   it("registers Express routes on any receiver the file binds to an app or router", async () => {
     const text =
       'import express, { Router } from "express";\n' +

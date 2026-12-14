@@ -490,7 +490,10 @@ without `method`, has the method `ANY`. Nothing is guessed: a route whose path,
 methods, or prefix is not a plain literal, such as an f-string, a template
 with `${...}`, or `methods=METHODS`, gives no endpoint. A Java path without a
 leading `/` gets one, as the mapping annotations add it; in other languages such
-a path is not a route.
+a path is not a route. A Java mapping that sets no path, such as `@PostMapping()`
+or `@GetMapping(produces = "application/json")`, serves the class path, and a class
+`@RequestMapping` with no path, such as `@RequestMapping(produces = "application/json")`,
+adds nothing to the paths of its routes.
 
 A literal `prefix` on the FastAPI `APIRouter` or `url_prefix` on the Flask
 `Blueprint` a route is registered on starts its path, when the file that

@@ -236,3 +236,25 @@ def test_express_routes_register_on_any_receiver_the_file_binds_to_an_app_or_rou
         ("PATCH", "/d"),
         ("PUT", "/e"),
     ]
+
+
+def test_spring_mappings_that_set_no_path_keep_the_class_path_and_the_routes_inside():
+    text = (
+        '@RestController\n@RequestMapping(produces = "application/json")\nclass Items {\n'
+        '  @GetMapping("/items/{id}")\n  String get(String id) { return ""; }\n}\n\n'
+        '@RestController\n@RequestMapping("/api")\nclass Api {\n'
+        '  @GetMapping(produces = "application/json")\n  String list() { return ""; }\n'
+        '  @PostMapping(/* none */)\n  String create() { return ""; }\n'
+        '  @RequestMapping(method = RequestMethod.PUT)\n  String put() { return ""; }\n'
+        '  @PatchMapping(value = Paths.ONE)\n  String patch() { return ""; }\n'
+        '  @DeleteMapping(Paths.ONE)\n  String delete() { return ""; }\n}\n\n'
+        '@RestController\n@RequestMapping(path = Paths.ROOT, produces = "application/json")\nclass Hidden {\n'
+        '  @GetMapping("/hidden")\n  String get() { return ""; }\n}\n'
+    )
+    model = parse_file(SourceFile(0, "Api.java", "Api.java", "java", text))
+    assert [(r.method, r.path) for r in model.routes] == [
+        ("GET", "/items/{id}"),
+        ("GET", "/api"),
+        ("POST", "/api"),
+        ("PUT", "/api"),
+    ]

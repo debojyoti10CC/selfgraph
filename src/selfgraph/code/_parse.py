@@ -694,6 +694,25 @@ def _mounted(
     return None if spread else ""
 
 
+def _mapped(text: _Text, caps: dict[str, Any], name: str) -> str | None:
+    """Read the path of a route or of the class that holds it: the literal captured under a name, "" when its Java
+    mapping sets no path, or None when the mapping sets one that is not a literal.
+
+    @param text (_Text): the file text.
+    @param caps (dict[str, Any]): the captures of the route or class.
+    @param name (str): the capture of the literal path, "route.path" or "route.prefix".
+    @return (str | None): the path.
+    """
+    if name in caps:
+        return _literal(text.node(caps[name]))
+    for child in caps["route.mapping"].named_children if "route.mapping" in caps else []:
+        if child.type in ("line_comment", "block_comment"):
+            continue
+        if child.type != "element_value_pair" or text.node(child.child_by_field_name("key")) in ("value", "path"):
+            return None
+    return ""
+
+
 def _routes(
     language: str,
     found: dict[int, dict[str, Any]],
@@ -723,7 +742,7 @@ def _routes(
             continue
         if "route.named" not in caps and receiver is not None and text.node(receiver) not in receivers:
             continue
-        path = _literal(text.node(caps["route.path"])) if "route.path" in caps else ""
+        path = _mapped(text, caps, "route.path")
         verb = _HTTP["verbs"][text.node(caps["route.verb"])]
         methods = _methods(text.node(caps["route.methods"])) if "route.methods" in caps else [verb]
         explicit = _VERB_PATH.fullmatch(path or "")
@@ -732,7 +751,7 @@ def _routes(
         held = [o for o in owners if o["route.owner"].start_byte <= handler.start_byte < o["route.owner"].end_byte]
         prefix: str | None = mounted(caps["route.router"]) if "route.router" in caps else ""
         if held:
-            prefix = _literal(text.node(held[-1]["route.prefix"])) if "route.prefix" in held[-1] else None
+            prefix = _mapped(text, held[-1], "route.prefix")
         if held or prefix != "":
             if prefix is None or path is None:
                 continue

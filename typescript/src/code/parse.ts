@@ -962,6 +962,27 @@ function mountedPrefix(
 }
 
 /**
+ * Read the path of a route or of the class that holds it: the literal captured under a name, "" when its Java mapping
+ * sets no path, or null when the mapping sets one that is not a literal.
+ *
+ * @param text (Text): the file text.
+ * @param caps (Map<string, Node>): the captures of the route or class.
+ * @param name (string): the capture of the literal path, "route.path" or "route.prefix".
+ * @return (string | null): the path.
+ */
+function mapped(text: Text, caps: Map<string, Node>, name: string): string | null {
+  const found = caps.get(name);
+  if (found !== undefined) return literal(text.node(found));
+  const mapping = caps.get("route.mapping");
+  for (const child of mapping !== undefined ? namedChildren(mapping) : []) {
+    if (child.type === "line_comment" || child.type === "block_comment") continue;
+    if (child.type !== "element_value_pair") return null;
+    if (["value", "path"].includes(text.node(child.childForFieldName("key")!))) return null;
+  }
+  return "";
+}
+
+/**
  * Turn the route captures of a file into routes, one per method, skipping any whose path or methods are not literal
  * or whose receiver is not a known app or router.
  *
@@ -989,7 +1010,7 @@ function routesOf(
     const receiver = caps.get("route.receiver");
     if (handler === undefined) continue;
     if (!caps.has("route.named") && receiver !== undefined && !receivers.has(text.node(receiver))) continue;
-    let path: string | null = caps.has("route.path") ? literal(text.node(caps.get("route.path")!)) : "";
+    let path = mapped(text, caps, "route.path");
     const verb = HTTP.verbs[text.node(caps.get("route.verb")!)]!;
     let listed = caps.has("route.methods") ? methods(text.node(caps.get("route.methods")!)) : [verb];
     const explicit = VERB_PATH.exec(path ?? "");
@@ -1002,8 +1023,7 @@ function routesOf(
     const router = caps.get("route.router");
     let prefix = router !== undefined ? mounted(router) : "";
     if (held.length) {
-      const owner = held[held.length - 1]!;
-      prefix = owner.has("route.prefix") ? literal(text.node(owner.get("route.prefix")!)) : null;
+      prefix = mapped(text, held[held.length - 1]!, "route.prefix");
     }
     if (held.length || prefix !== "") {
       if (prefix === null || path === null) continue;
