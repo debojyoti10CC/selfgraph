@@ -5,6 +5,7 @@ import type { GraphAccess } from "../src/access.js";
 import {
   buildEmbedder,
   buildGraph,
+  checkCitations,
   DEFAULT_SETTINGS,
   type Embedder,
   fromTables,
@@ -797,6 +798,48 @@ function suite(spec: StoreSpec): void {
     await expect(g.retrieve("unrelated")).rejects.toThrow("embedding vectors must have the same dimensions");
     valid = true;
     expect((await g.retrieve("unrelated")).seeds.map((seed) => seed.id)).toEqual(["thing:match"]);
+  });
+
+  it("stem keeps the s of singulars ending in -us, -is, and -as and matches their plurals", () => {
+    const singular: Record<string, string> = {
+      viruses: "virus",
+      bonuses: "bonus",
+      campuses: "campus",
+      censuses: "census",
+      aliases: "alias",
+      biases: "bias",
+      canvases: "canvas",
+      gases: "gas",
+      lenses: "lens",
+      analyses: "analysis",
+      diagnoses: "diagnosis",
+      crises: "crisis",
+      theses: "thesis",
+      menus: "menu",
+      skus: "sku",
+      apis: "api",
+      schemas: "schema",
+      causes: "cause",
+      bases: "base",
+      ellipses: "ellipse",
+      logos: "logo",
+    };
+    for (const [word, expected] of Object.entries(singular)) {
+      expect([word, stem(word)]).toEqual([word, expected]);
+      expect(stem(expected)).toBe(expected);
+    }
+    const tables = ["diagnosis", "campus", "virus", "alias", "canvas", "bonuses", "analyses"];
+    expect(fromTables(tables.map((name) => ({ name }))).entities.map((e) => e.name)).toEqual([
+      "Diagnosis",
+      "Campus",
+      "Virus",
+      "Alias",
+      "Canvas",
+      "Bonus",
+      "Analysis",
+    ]);
+    const evidence = [{ n: 1, kind: "passage", id: "sv:x:chunk:0", text: "Acme pays each engineer a yearly bonus." }];
+    expect(checkCitations("Acme pays engineers yearly bonuses [1].", evidence).ok).toBe(true);
   });
 
   it("stem singularizes -es plurals and keeps status and analysis", async () => {

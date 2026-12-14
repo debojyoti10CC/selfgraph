@@ -34,14 +34,56 @@ _SINGULARS = {
     "potatoes": "potato",
     "tomatoes": "tomato",
     "vetoes": "veto",
-    "buses": "bus",
-    "statuses": "status",
-    "status": "status",
-    "analysis": "analysis",
-    "news": "news",
-    "series": "series",
-    "species": "species",
 }
+_KEEP_S = frozenset(
+    {
+        "alias",
+        "analysis",
+        "atlas",
+        "bias",
+        "bonus",
+        "bus",
+        "cactus",
+        "campus",
+        "canvas",
+        "census",
+        "chorus",
+        "circus",
+        "consensus",
+        "corpus",
+        "crisis",
+        "diagnosis",
+        "emphasis",
+        "focus",
+        "fungus",
+        "gas",
+        "genius",
+        "hypothesis",
+        "iris",
+        "lens",
+        "news",
+        "nexus",
+        "nucleus",
+        "oasis",
+        "octopus",
+        "parenthesis",
+        "prognosis",
+        "prospectus",
+        "radius",
+        "series",
+        "sinus",
+        "species",
+        "status",
+        "stimulus",
+        "surplus",
+        "syllabus",
+        "synopsis",
+        "synthesis",
+        "thesis",
+        "virus",
+        "walrus",
+    }
+)
 _ES_AFTER = ("ss", "sh", "x", "zz", "tz")
 _VOWELS = "aeiou"
 
@@ -60,11 +102,20 @@ def _takes_es(base: str) -> bool:
 def stem(token: str) -> str:
     """Strip a plural ending so "customers" and "customer", or "addresses" and "address", compare equal.
 
+    A singular whose final "s" belongs to the word, such as "virus", "alias", or "analysis", keeps it, and its plural
+    "viruses", "aliases", or "analyses" stems to it.
+
     @param token (str): a casefolded token.
     @return (str): the token in its singular form.
     """
     if token in _SINGULARS:
         return _SINGULARS[token]
+    if token in _KEEP_S:
+        return token
+    if token.endswith("es") and token[:-2] in _KEEP_S:
+        return token[:-2]
+    if token.endswith("es") and token[:-2] + "is" in _KEEP_S:
+        return token[:-2] + "is"
     if token.endswith("ies") and len(token) > 4:
         return token[:-3] + "y"
     if token.endswith("es") and len(token) > 4 and _takes_es(token[:-2]):

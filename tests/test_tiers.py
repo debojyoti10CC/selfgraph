@@ -16,7 +16,7 @@ from helpers import (
     works_at,
 )
 
-from selfgraph import ExtractionError, LLMConfig, Schema, StoreError, ValidationError, ids
+from selfgraph import ExtractionError, LLMConfig, Schema, StoreError, ValidationError, check_citations, ids
 from selfgraph._embedding_cache import EmbeddingCache
 from selfgraph.contradiction import _line
 from selfgraph.retrieval import _format_props
@@ -645,6 +645,46 @@ def test_check_answerable_keeps_wont_and_cant_whole():
     run(g.insert.facts({"entities": [{"type": "Person", "name": "Ann"}]}))
     assert [t.term for t in run(g.check_answerable("Why can't Ann stay?")).terms] == ["can't", "ann", "stay"]
     assert [t.term for t in run(g.check_answerable("Won’t Ann stay?")).terms] == ["won't", "ann", "stay"]
+
+
+def test_stem_keeps_the_s_of_singulars_ending_in_us_is_and_as_and_matches_their_plurals():
+    singular = {
+        "viruses": "virus",
+        "bonuses": "bonus",
+        "campuses": "campus",
+        "censuses": "census",
+        "aliases": "alias",
+        "biases": "bias",
+        "canvases": "canvas",
+        "gases": "gas",
+        "lenses": "lens",
+        "analyses": "analysis",
+        "diagnoses": "diagnosis",
+        "crises": "crisis",
+        "theses": "thesis",
+        "menus": "menu",
+        "skus": "sku",
+        "apis": "api",
+        "schemas": "schema",
+        "causes": "cause",
+        "bases": "base",
+        "ellipses": "ellipse",
+        "logos": "logo",
+    }
+    assert {word: stem(word) for word in singular} == singular
+    assert all(stem(word) == word for word in singular.values())
+    tables = ["diagnosis", "campus", "virus", "alias", "canvas", "bonuses", "analyses"]
+    assert [e.name for e in Schema.from_tables([{"name": t} for t in tables]).entities] == [
+        "Diagnosis",
+        "Campus",
+        "Virus",
+        "Alias",
+        "Canvas",
+        "Bonus",
+        "Analysis",
+    ]
+    evidence = [{"n": 1, "kind": "passage", "id": "sv:x:chunk:0", "text": "Acme pays each engineer a yearly bonus."}]
+    assert check_citations("Acme pays engineers yearly bonuses [1].", evidence).ok
 
 
 def test_stem_singularizes_es_plurals_and_keeps_status_and_analysis():

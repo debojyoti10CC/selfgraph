@@ -20,13 +20,53 @@ const SINGULARS = new Map([
   ["potatoes", "potato"],
   ["tomatoes", "tomato"],
   ["vetoes", "veto"],
-  ["buses", "bus"],
-  ["statuses", "status"],
-  ["status", "status"],
-  ["analysis", "analysis"],
-  ["news", "news"],
-  ["series", "series"],
-  ["species", "species"],
+]);
+const KEEP_S = new Set([
+  "alias",
+  "analysis",
+  "atlas",
+  "bias",
+  "bonus",
+  "bus",
+  "cactus",
+  "campus",
+  "canvas",
+  "census",
+  "chorus",
+  "circus",
+  "consensus",
+  "corpus",
+  "crisis",
+  "diagnosis",
+  "emphasis",
+  "focus",
+  "fungus",
+  "gas",
+  "genius",
+  "hypothesis",
+  "iris",
+  "lens",
+  "news",
+  "nexus",
+  "nucleus",
+  "oasis",
+  "octopus",
+  "parenthesis",
+  "prognosis",
+  "prospectus",
+  "radius",
+  "series",
+  "sinus",
+  "species",
+  "status",
+  "stimulus",
+  "surplus",
+  "syllabus",
+  "synopsis",
+  "synthesis",
+  "thesis",
+  "virus",
+  "walrus",
 ]);
 const ES_AFTER = ["ss", "sh", "x", "zz", "tz"];
 const VOWELS = "aeiou";
@@ -46,12 +86,18 @@ function takesEs(base: string): boolean {
 /**
  * Strip a plural ending so "customers" and "customer", or "addresses" and "address", compare equal.
  *
+ * A singular whose final "s" belongs to the word, such as "virus", "alias", or "analysis", keeps it, and its plural
+ * "viruses", "aliases", or "analyses" stems to it.
+ *
  * @param token (string): a casefolded token.
  * @return (string): the token in its singular form.
  */
 export function stem(token: string): string {
   const known = SINGULARS.get(token);
   if (known !== undefined) return known;
+  if (KEEP_S.has(token)) return token;
+  if (token.endsWith("es") && KEEP_S.has(token.slice(0, -2))) return token.slice(0, -2);
+  if (token.endsWith("es") && KEEP_S.has(`${token.slice(0, -2)}is`)) return `${token.slice(0, -2)}is`;
   if (token.endsWith("ies") && cpLen(token) > 4) return `${token.slice(0, -3)}y`;
   if (token.endsWith("es") && cpLen(token) > 4 && takesEs(token.slice(0, -2))) return token.slice(0, -2);
   if (token.endsWith("s") && !token.endsWith("ss") && cpLen(token) > 3) return token.slice(0, -1);
